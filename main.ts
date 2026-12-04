@@ -5,7 +5,10 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 // values that occur. Input is /input/<id>.in, output is /output/<id>.out.
 // Speed: unrolled x16 loop over two striped counter arrays. Striping breaks
 // the load-add-store dependency chain when the same byte repeats (skewed /
-// NUL-heavy inputs); unrolling cuts loop overhead on random data.
+// NUL-heavy inputs); unrolling cuts loop overhead on random data. The two
+// stripes are merged once at the end, and the output lines are collected
+// into an array and joined (one allocation) instead of repeated +=, which
+// also keeps an empty input producing an empty output with no stray newline.
 // The grader mounts the case at /input and /output; under the local process
 // driver those mounts are temp dirs named by MAKEFUN_INPUT_DIR /
 // MAKEFUN_OUTPUT_DIR, so read the env vars with the mount paths as fallback.
@@ -27,9 +30,9 @@ for (; i < len16; i += 16) {
   c0[buf[i + 12]]++; c1[buf[i + 13]]++; c0[buf[i + 14]]++; c1[buf[i + 15]]++;
 }
 for (; i < len; i++) c0[buf[i]]++;
-let out = '';
+const lines: string[] = [];
 for (let b = 0; b < 256; b++) {
   const n = c0[b] + c1[b];
-  if (n) out += b + ' ' + n + '\n';
+  if (n) lines.push(b + ' ' + n);
 }
-writeFileSync(OUTPUT_DIR + '/' + id + '.out', out);
+writeFileSync(OUTPUT_DIR + '/' + id + '.out', lines.length ? lines.join('\n') + '\n' : '');
